@@ -4,18 +4,17 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.Menu;
-import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.Toolbar;
 
 import com.lyrnox.blog.db.ArticleDb;
 import com.lyrnox.blog.sync.SyncManager;
+import com.lyrnox.blog.util.EdgeToEdge;
 import com.lyrnox.blog.util.Frontmatter;
 
 import java.text.SimpleDateFormat;
@@ -35,24 +34,15 @@ public class DraftListActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_draft_list);
+        EdgeToEdge.apply(this);
         db = new ArticleDb(this);
 
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        toolbar.setTitle("✍️ 写文章");
-        toolbar.setNavigationIcon(android.R.drawable.ic_menu_revert);
-        toolbar.setNavigationOnClickListener(v -> finish());
-        toolbar.inflateMenu(R.menu.draft_list_menu);
-        toolbar.setOnMenuItemClickListener(item -> {
-            int id = item.getItemId();
-            if (id == R.id.action_new) {
-                startActivity(new Intent(this, EditorActivity.class));
-                return true;
-            } else if (id == R.id.action_sync) {
-                doSync();
-                return true;
-            }
-            return false;
-        });
+        Button btnBack = findViewById(R.id.btn_back);
+        Button btnSync = findViewById(R.id.btn_sync);
+        btnBack.setOnClickListener(v -> finish());
+        btnSync.setOnClickListener(v -> doSync());
+        findViewById(R.id.fab).setOnClickListener(v ->
+                startActivity(new Intent(this, EditorActivity.class)));
 
         syncStatus = findViewById(R.id.sync_status);
         ListView listView = findViewById(R.id.list);
@@ -149,10 +139,4 @@ public class DraftListActivity extends Activity {
             return v;
         }
     }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) { return false; }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) { return false; }
 }

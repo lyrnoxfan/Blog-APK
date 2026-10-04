@@ -39,13 +39,15 @@ public class Api {
         HttpURLConnection c = (HttpURLConnection) new URL(Auth.SITE + path).openConnection();
         c.setRequestMethod(method);
         c.setConnectTimeout(20000);
-        c.setReadTimeout(30000);
+        c.setReadTimeout(60000);
         c.setRequestProperty("Cookie", cookie);
-        if ("PUT".equals(method) || "DELETE".equals(method)) {
+        if ("PUT".equals(method) || "DELETE".equals(method) || "POST".equals(method)) {
             c.setRequestProperty("Origin", Auth.SITE);
             c.setRequestProperty("X-Lyrnox-Request", "1");
-            c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             c.setDoOutput(true);
+        }
+        if ("PUT".equals(method) || "DELETE".equals(method)) {
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
         }
         return c;
     }
@@ -134,5 +136,52 @@ public class Api {
         }
         String body = readBody(c);
         checkOk(c, body);
+    }
+
+    public interface ProgressCallback {
+        void onProgress(int percent);
+    }
+
+    /**
+     * 上传图片/视频到 /api/admin/media，成功返回相对路径（如 /uploads/xxx.jpg）。
+     * 服务端限制：图片 8MB 内，视频 25MB 内。
+     */
+    public static String uploadMedia(String cookie, String displayName, String mimeType,
+                                     byte[] data, ProgressCallback progress) throws Exception {
+        String boundary = "----BlogApk" + System.currentTimeMillis();
+        HttpURLConnection c = open(cookie, "POST", "/api/admin/media");
+        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+
+        byte[] head = ("--" + boundary + "\r\n" +
+                "Content-Disposition: form-data; name=\"name\"\r\n\r\n" +
+                displayName + "\r\n" +
+                "--" + boundary + "\r\n" +
+                "Content-Disposition: form-data; name=\"file\"; filename=\"upload\"\r\n" +
+                "Content-Type: " + mimeType + "\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+        c.setFixedLengthStreamingMode(head.length + data.length + tail.length);
+
+        try (OutputStream os = c.getOutputStream()) {
+            os.write(head);
+            int chunk = 32768;
+            int written = 0;
+            int lastPct = -1;
+            while (written < data.length) {
+                int n = Math.min(chunk, data.length - written);
+                os.write(data, written, n);
+                written += n;
+                if (progress != null) {
+                    int pct = (int) (written * 100L / data.length);
+                    if (pct != lastPct) {
+                        lastPct = pct;
+                        progress.onProgress(pct);
+                    }
+                }
+            }
+            os.write(tail);
+        }
+        String body = readBody(c);
+        checkOk(c, body);
+        return new JSONObject(body).getString("url");
     }
 }

@@ -16,10 +16,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.ProgressBar;
-import android.widget.Toolbar;
 
 import com.lyrnox.blog.net.Auth;
+import com.lyrnox.blog.util.EdgeToEdge;
 
 /**
  * lyrnox 博客的 Android 壳：
@@ -45,32 +46,24 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        EdgeToEdge.apply(this);
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
 
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        toolbar.setTitle("lyrnox 的博客 ♡");
-        toolbar.inflateMenu(R.menu.main_menu);
-        toolbar.setOnMenuItemClickListener(item -> {
-            int id = item.getItemId();
-            if (id == R.id.action_home) {
-                webView.loadUrl(HOME_URL);
-                return true;
-            } else if (id == R.id.action_write) {
-                // 原生离线写作：本地 SQLite 存草稿，有网自动同步
-                startActivity(new Intent(this, DraftListActivity.class));
-                return true;
-            } else if (id == R.id.action_refresh) {
-                webView.reload();
-                return true;
-            }
-            return false;
-        });
+        // 悬浮 Dock 按钮（顶栏已改为玻璃拟态展示条）
+        Button dockHome = findViewById(R.id.dock_home);
+        Button dockWrite = findViewById(R.id.dock_write);
+        Button dockRefresh = findViewById(R.id.dock_refresh);
 
         progressBar = findViewById(R.id.progress);
         webView = findViewById(R.id.webview);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+        dockHome.setOnClickListener(v -> webView.loadUrl(HOME_URL));
+        dockWrite.setOnClickListener(v ->
+                startActivity(new Intent(this, DraftListActivity.class)));
+        dockRefresh.setOnClickListener(v -> webView.reload());
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
