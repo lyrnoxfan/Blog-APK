@@ -69,7 +69,7 @@
             android:id="@+id/dock_home"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="?android:attr/borderlessButtonStyle"
+            style="?android:attr/borderlessButtonStyle"
             android:text="🏠 首页"
             android:textColor="#1F2A44"
             android:textSize="15sp" />
@@ -78,7 +78,7 @@
             android:id="@+id/dock_write"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="?android:attr/borderlessButtonStyle"
+            style="?android:attr/borderlessButtonStyle"
             android:text="✍️ 写文章"
             android:textColor="#1F2A44"
             android:textSize="15sp" />
@@ -87,7 +87,7 @@
             android:id="@+id/dock_refresh"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="?android:attr/borderlessButtonStyle"
+            style="?android:attr/borderlessButtonStyle"
             android:text="↻"
             android:textColor="#1F2A44"
             android:textSize="16sp" />

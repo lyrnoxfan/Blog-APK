@@ -13,6 +13,14 @@ import android.view.WindowInsets;
 public class EdgeToEdge {
 
     public static void apply(Activity activity) {
+        try {
+            applyInternal(activity);
+        } catch (Exception ignored) {
+            // 全面屏适配绝不能导致启动崩溃
+        }
+    }
+
+    private static void applyInternal(Activity activity) {
         // 浅色背景用深色状态栏图标
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             View decor = activity.getWindow().getDecorView();
