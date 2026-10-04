@@ -10,6 +10,7 @@ import android.os.Looper;
 import com.lyrnox.blog.db.ArticleDb;
 import com.lyrnox.blog.net.Api;
 import com.lyrnox.blog.net.Auth;
+import com.lyrnox.blog.util.ImageCache;
 
 import java.util.HashSet;
 import java.util.List;
@@ -139,6 +140,17 @@ public class SyncManager {
                         && !server.containsKey(row.slug)) {
                     db.deleteRow(row.slug);
                 }
+            }
+
+            // 4. 离线图片预缓存：把文章内图片下载到本地，离线阅读也能显示
+            try {
+                for (ArticleDb.Row row : db.getAll()) {
+                    if (row.deleted) continue;
+                    for (String url : ImageCache.extractUrls(row.content)) {
+                        ImageCache.fetch(context, url, cookie);
+                    }
+                }
+            } catch (Exception ignored) {
             }
         } catch (Exception e) {
             return new Result(false, "同步出错：" + e.getMessage(), pushed, pulled, failed + 1);

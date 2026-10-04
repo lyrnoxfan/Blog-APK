@@ -21,21 +21,12 @@
         android:paddingTop="4dp"
         android:paddingBottom="4dp">
 
-        <Button
-            android:id="@+id/btn_back"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="?android:attr/borderlessButtonStyle"
-            android:text="‹ 返回"
-            android:textColor="#5B8DEF"
-            android:textSize="15sp" />
-
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="✍️ 写文章"
+            android:text="🏠 lyrnox 的博客"
             android:textColor="#1F2A44"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -45,10 +36,18 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             style="?android:attr/borderlessButtonStyle"
-            android:text="↻ 同步"
+            android:text="↻"
+            android:textColor="#5B8DEF"
+            android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/btn_new"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            style="?android:attr/borderlessButtonStyle"
+            android:text="✍️"
             android:textColor="#F472B6"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:textSize="18sp" />
     </LinearLayout>
 
     <TextView
@@ -75,33 +74,35 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:divider="@android:color/transparent"
-            android:dividerHeight="0dp"
-            android:paddingBottom="90dp" />
+            android:dividerHeight="10dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="30dp" />
 
-        <TextView
+        <LinearLayout
             android:id="@+id/empty"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="还没有文章 ♡\n点右下角 ＋ 开始第一篇"
-            android:textColor="#9AA5C4"
-            android:textSize="15sp"
-            android:visibility="gone" />
+            android:orientation="vertical"
+            android:padding="32dp"
+            android:visibility="gone">
 
-        <TextView
-            android:id="@+id/fab"
-            android:layout_width="62dp"
-            android:layout_height="62dp"
-            android:layout_gravity="bottom|end"
-            android:layout_marginEnd="22dp"
-            android:layout_marginBottom="26dp"
-            android:background="@drawable/fab_bg"
-            android:clickable="true"
-            android:elevation="10dp"
-            android:focusable="true"
-            android:gravity="center"
-            android:text="+"
-            android:textColor="#FFFFFF"
-            android:textSize="30sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🌸"
+                android:textSize="48sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:text="还没有缓存文章\n点右上角 ↻ 同步一次，之后离线也能看"
+                android:textColor="#6B7A99"
+                android:textSize="14sp" />
+        </LinearLayout>
     </FrameLayout>
 </LinearLayout>
