@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -33,6 +34,8 @@ public class MainActivity extends Activity {
 
     private static final String HOME_URL = Auth.SITE + "/";
     private static final int FILE_CHOOSER_REQUEST = 1001;
+    // WebView 缓存版本：+1 即在升级后强制清一次缓存，避免旧版页面/样式残留
+    private static final int WEBVIEW_CACHE_VERSION = 1;
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -66,7 +69,14 @@ public class MainActivity extends Activity {
         dockHome.setOnClickListener(v -> webView.loadUrl(HOME_URL));
         dockWrite.setOnClickListener(v ->
                 startActivity(new Intent(this, DraftListActivity.class)));
-        dockRefresh.setOnClickListener(v -> webView.reload());
+        // 强制刷新：绕过 WebView 缓存拿最新版，再恢复默认缓存策略
+        dockRefresh.setOnClickListener(v -> {
+            webView.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
+            webView.reload();
+            mainHandler.postDelayed(
+                    () -> webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT),
+                    1500);
+        });
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -74,6 +84,13 @@ public class MainActivity extends Activity {
         settings.setDatabaseEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+
+        // App 升级后清一次 WebView 缓存（不碰 Cookie/DOM，不会掉登录）
+        SharedPreferences prefs = getSharedPreferences("blog_prefs", MODE_PRIVATE);
+        if (prefs.getInt("webview_cache_version", 0) != WEBVIEW_CACHE_VERSION) {
+            webView.clearCache(true);
+            prefs.edit().putInt("webview_cache_version", WEBVIEW_CACHE_VERSION).apply();
+        }
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
