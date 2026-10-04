@@ -17,47 +17,4 @@
         android:progressTint="#F472B6"
         android:progressBackgroundTint="#E3EDFF"
         android:visibility="gone" />
-
-    <!-- 悬浮底部 Dock（顶栏用网站自己的，避免重叠透图） -->
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="22dp"
-        android:background="@drawable/glass_pill"
-        android:elevation="8dp"
-        android:gravity="center"
-        android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp">
-
-        <Button
-            android:id="@+id/dock_home"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="?android:attr/borderlessButtonStyle"
-            android:text="🏠 首页"
-            android:textColor="#1F2A44"
-            android:textSize="15sp" />
-
-        <Button
-            android:id="@+id/dock_write"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="?android:attr/borderlessButtonStyle"
-            android:text="✍️ 写文章"
-            android:textColor="#1F2A44"
-            android:textSize="15sp" />
-
-        <Button
-            android:id="@+id/dock_refresh"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            style="?android:attr/borderlessButtonStyle"
-            android:text="↻"
-            android:textColor="#1F2A44"
-            android:textSize="16sp" />
-    </LinearLayout>
 </FrameLayout>

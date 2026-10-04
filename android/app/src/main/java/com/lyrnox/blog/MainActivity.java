@@ -17,7 +17,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.ProgressBar;
 
 import com.lyrnox.blog.net.Auth;
@@ -27,7 +26,9 @@ import com.lyrnox.blog.util.EdgeToEdge;
  * lyrnox 博客的 Android 壳：
  * - WebView 直接加载 https://blog.lyrnox.com（在线版，不改动网站任何代码）
  * - 启动时用内置密码自动登录密码网关，Cookie 写入 WebView
- * - 顶部菜单：🏠 首页 / ✍️ 写文章（原生离线编辑器）/ ↻ 刷新
+ * - 底部功能栏直接用网站自己的悬浮 Dock（不重复造轮子）；
+ *   点网站 Dock 的 ✍️ 写文章 时拦截 /lyrnox 跳转，改打开原生离线编辑器，
+ *   离线写作能力保留不断
  * - 站外链接调起系统浏览器；支持网页端的图片文件选择
  */
 public class MainActivity extends Activity {
@@ -57,26 +58,11 @@ public class MainActivity extends Activity {
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
 
-        // 悬浮 Dock 按钮（顶栏已改为玻璃拟态展示条）
-        Button dockHome = findViewById(R.id.dock_home);
-        Button dockWrite = findViewById(R.id.dock_write);
-        Button dockRefresh = findViewById(R.id.dock_refresh);
+        // 底部功能栏用网站自己的悬浮 Dock，原生这边不再重复放一份
 
         progressBar = findViewById(R.id.progress);
         webView = findViewById(R.id.webview);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
-
-        dockHome.setOnClickListener(v -> webView.loadUrl(HOME_URL));
-        dockWrite.setOnClickListener(v ->
-                startActivity(new Intent(this, DraftListActivity.class)));
-        // 强制刷新：绕过 WebView 缓存拿最新版，再恢复默认缓存策略
-        dockRefresh.setOnClickListener(v -> {
-            webView.getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
-            webView.reload();
-            mainHandler.postDelayed(
-                    () -> webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT),
-                    1500);
-        });
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -100,6 +86,13 @@ public class MainActivity extends Activity {
                 if (host == null) return false;
                 // 站内（含评论区 pl.lyrnox.com）留在 WebView，站外调起系统浏览器
                 if (host.equals("blog.lyrnox.com") || host.endsWith(".lyrnox.com")) {
+                    // 网站 Dock 的 ✍️ 写文章 指向 /lyrnox：拦截，改打开原生离线编辑器，
+                    // 离线写作能力保留，不跳网页版写作台
+                    String path = uri.getPath();
+                    if (path != null && path.startsWith("/lyrnox")) {
+                        startActivity(new Intent(MainActivity.this, DraftListActivity.class));
+                        return true;
+                    }
                     return false;
                 }
                 try {
