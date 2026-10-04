@@ -86,9 +86,9 @@ public class Api {
         }
     }
 
-    /** 返回 slug -> sha（服务端最新列表）。 */
+    /** 返回 slug -> sha（服务端最新列表）。lite=1 轻量模式：服务端一次 GitHub 调用，同步专用。 */
     public static Map<String, String> getArticleList(String cookie) throws Exception {
-        HttpURLConnection c = open(cookie, "GET", "/api/admin/articles");
+        HttpURLConnection c = open(cookie, "GET", "/api/admin/articles?lite=1");
         String body = readBody(c);
         checkOk(c, body);
         Map<String, String> result = new LinkedHashMap<>();

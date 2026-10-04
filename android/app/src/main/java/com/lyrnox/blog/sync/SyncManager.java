@@ -12,10 +12,18 @@ import com.lyrnox.blog.net.Api;
 import com.lyrnox.blog.net.Auth;
 import com.lyrnox.blog.util.ImageCache;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 离线写作同步引擎：
@@ -114,25 +122,42 @@ public class SyncManager {
             }
 
             // 2. 拉取服务端最新（推送后重取列表，避免误删刚上传的）
+            //    正文 6 线程并行拉取；db 写操作加锁串行（SQLite 多连接并发写会锁库）
             Map<String, String> server = Api.getArticleList(cookie);
+            ExecutorService pool = Executors.newFixedThreadPool(6);
+            AtomicInteger pulledOk = new AtomicInteger();
+            AtomicInteger pullFailed = new AtomicInteger();
+            Set<String> pulledSlugs = ConcurrentHashMap.newKeySet();
+            List<Future<?>> futures = new ArrayList<>();
             for (Map.Entry<String, String> e : server.entrySet()) {
-                String slug = e.getKey();
-                String serverSha = e.getValue();
-                ArticleDb.Row local = db.get(slug);
-                try {
-                    if (local == null) {
+                final String slug = e.getKey();
+                final String serverSha = e.getValue();
+                final ArticleDb.Row local;
+                synchronized (db) { local = db.get(slug); }
+                final boolean isNew = local == null;
+                boolean needFetch = isNew
+                        || (!local.dirty && !local.deleted && !serverSha.equals(local.sha));
+                if (!needFetch) continue;
+                futures.add(pool.submit(() -> {
+                    try {
                         Api.ArticleContent ac = Api.getArticle(cookie, slug);
-                        db.insertClean(slug, ac.sha, ac.content);
-                        pulled++;
-                    } else if (!local.dirty && !local.deleted && !serverSha.equals(local.sha)) {
-                        Api.ArticleContent ac = Api.getArticle(cookie, slug);
-                        db.markClean(slug, ac.sha, ac.content);
-                        pulled++;
+                        synchronized (db) {
+                            if (isNew) db.insertClean(slug, ac.sha, ac.content);
+                            else db.markClean(slug, ac.sha, ac.content);
+                        }
+                        pulledSlugs.add(slug);
+                        pulledOk.incrementAndGet();
+                    } catch (Exception ex) {
+                        pullFailed.incrementAndGet();
                     }
-                } catch (Exception ex) {
-                    failed++;
-                }
+                }));
             }
+            for (Future<?> f : futures) {
+                try { f.get(); } catch (Exception ignored) { pullFailed.incrementAndGet(); }
+            }
+            pool.shutdown();
+            pulled += pulledOk.get();
+            failed += pullFailed.get();
 
             // 3. 本地干净但服务端已删 → 跟随删除
             for (ArticleDb.Row row : db.getAll()) {
@@ -142,14 +167,24 @@ public class SyncManager {
                 }
             }
 
-            // 4. 离线图片预缓存：把文章内图片下载到本地，离线阅读也能显示
+            // 4. 离线图片预缓存：只处理本次新拉取的文章，已缓存的跳过；4 线程并行下载
             try {
-                for (ArticleDb.Row row : db.getAll()) {
-                    if (row.deleted) continue;
-                    for (String url : ImageCache.extractUrls(row.content)) {
-                        ImageCache.fetch(context, url, cookie);
+                Set<String> urls = new LinkedHashSet<>();
+                synchronized (db) {
+                    for (String slug : pulledSlugs) {
+                        ArticleDb.Row row = db.get(slug);
+                        if (row == null || row.deleted) continue;
+                        urls.addAll(ImageCache.extractUrls(row.content));
                     }
                 }
+                ExecutorService imgPool = Executors.newFixedThreadPool(4);
+                for (String url : urls) {
+                    if (ImageCache.isCached(context, url)) continue;
+                    final String u = url;
+                    imgPool.submit(() -> ImageCache.fetch(context, u, cookie));
+                }
+                imgPool.shutdown();
+                imgPool.awaitTermination(5, TimeUnit.MINUTES);
             } catch (Exception ignored) {
             }
         } catch (Exception e) {
