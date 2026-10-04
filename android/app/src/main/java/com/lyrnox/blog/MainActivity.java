@@ -38,8 +38,11 @@ public class MainActivity extends Activity {
     private ProgressBar progressBar;
     private ValueCallback<Uri[]> filePathCallback;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    /** 原生 POST 登录失败时的兜底：只自动填一次密码页 */
-    private boolean jsAutoLoginDone = false;
+    // 登录页自动提交（防循环）与历史清理
+    private int loginSubmitAttempts = 0;
+    private long lastLoginSubmitTime = 0;
+    private boolean loginSeenInHistory = false;
+    private android.window.OnBackInvokedCallback backCallback;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -92,16 +95,30 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                // 兜底：如果原生登录没成功导致密码页出现，自动填密码提交一次
-                if (!jsAutoLoginDone) {
-                    jsAutoLoginDone = true;
-                    view.evaluateJavascript(
-                            "(function(){var p=document.getElementById('password');" +
-                            "if(p&&!document.cookie.includes('" + Auth.COOKIE_NAME + "')){" +
-                            "p.value='" + Auth.SITE_PASSWORD + "';" +
-                            "var f=p.form;if(f)f.submit();}})();",
-                            null);
-                }
+                // 登录页兜底：原生登录失败时自动填密码提交（限 2 次防循环）；
+                // 登录成功后若历史里混入了登录页，清掉它，返回键不再落到密码页
+                view.evaluateJavascript(
+                        "(function(){return !!document.getElementById('password');})();",
+                        hasLogin -> {
+                            if ("true".equals(hasLogin)) {
+                                loginSeenInHistory = true;
+                                long now = System.currentTimeMillis();
+                                if (loginSubmitAttempts < 2 && now - lastLoginSubmitTime > 2000) {
+                                    loginSubmitAttempts++;
+                                    lastLoginSubmitTime = now;
+                                    view.evaluateJavascript(
+                                            "(function(){var p=document.getElementById('password');" +
+                                            "if(p){p.value='" + Auth.SITE_PASSWORD + "';" +
+                                            "var f=p.form;if(f)f.submit();}})();",
+                                            null);
+                                }
+                            } else if (loginSeenInHistory
+                                    && view.copyBackForwardList().getCurrentIndex() <= 1) {
+                                loginSeenInHistory = false;
+                                loginSubmitAttempts = 0;
+                                view.clearHistory();
+                            }
+                        });
             }
         });
 
@@ -133,10 +150,11 @@ public class MainActivity extends Activity {
             }
         });
 
+        registerBackCallback();
+
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
-        } else {
-            // 先原生登录拿 Cookie，再进站；失败就直接加载，靠密码页兜底
+        } else {            // 先原生登录拿 Cookie，再进站；失败就直接加载，靠密码页兜底
             progressBar.setVisibility(View.VISIBLE);
             new Thread(() -> {
                 String cookie = Auth.loginAndGetCookie();
@@ -169,10 +187,33 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) {
+        // API 33 以下走这里；33+ 走 OnBackInvokedCallback（onBackPressed 重写已是死代码）
+        handleBackPress();
+    }
+
+    private void handleBackPress() {
+        if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
-            super.onBackPressed();
+            finish();
+        }
+    }
+
+    private void registerBackCallback() {
+        if (android.os.Build.VERSION.SDK_INT
+                >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            backCallback = this::handleBackPress;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+        }
+    }
+
+    private void unregisterBackCallback() {
+        if (android.os.Build.VERSION.SDK_INT
+                        >= android.os.Build.VERSION_CODES.TIRAMISU
+                && backCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+            backCallback = null;
         }
     }
 
@@ -190,6 +231,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        unregisterBackCallback();
         webView.destroy();
         super.onDestroy();
     }

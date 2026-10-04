@@ -121,11 +121,17 @@ public class DraftListActivity extends Activity {
                 v = getLayoutInflater().inflate(R.layout.item_article, parent, false);
             }
             ArticleDb.Row row = rows.get(position);
+            Frontmatter.Parsed parsed = Frontmatter.parse(row.content);
             TextView title = v.findViewById(R.id.item_title);
             TextView meta = v.findViewById(R.id.item_meta);
             TextView badge = v.findViewById(R.id.item_badge);
-            title.setText(displayTitle(row));
-            meta.setText(row.slug + "  ·  " + fmt.format(new Date(row.updatedAt)));
+            String t = Frontmatter.getTitle(parsed);
+            title.setText(t.isEmpty() ? row.slug : t);
+            // 显示文章的写作时间（pubDatetime），而不是同步时间
+            String pub = Frontmatter.getPubDatetime(parsed);
+            String dateStr = (pub.length() >= 10 ? pub.substring(0, 10)
+                    : fmt.format(new Date(row.updatedAt)));
+            meta.setText(dateStr + "  ·  " + row.slug);
             if (row.deleted) {
                 badge.setText("待删除");
                 badge.setTextColor(0xFFEF4444);

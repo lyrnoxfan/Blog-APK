@@ -67,6 +67,10 @@ public class Frontmatter {
         return fieldValue(p.headerLines, "description");
     }
 
+    public static String getPubDatetime(Parsed p) {
+        return fieldValue(p.headerLines, "pubDatetime");
+    }
+
     public static boolean getDraft(Parsed p) {
         return "true".equalsIgnoreCase(fieldValue(p.headerLines, "draft"));
     }
