@@ -14,6 +14,7 @@ import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -29,6 +30,7 @@ import com.lyrnox.blog.util.EdgeToEdge;
  * - 底部功能栏直接用网站自己的悬浮 Dock（不重复造轮子）；
  *   点网站 Dock 的 ✍️ 写文章 时拦截 /lyrnox 跳转，改打开原生离线编辑器，
  *   离线写作能力保留不断
+ * - 无网络导致页面加载失败时，显示原生离线屏，提供 ✍️ 离线写作 入口和重试
  * - 站外链接调起系统浏览器；支持网页端的图片文件选择
  */
 public class MainActivity extends Activity {
@@ -40,6 +42,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private ProgressBar progressBar;
+    private View offlineView;
     private ValueCallback<Uri[]> filePathCallback;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     // 登录页自动提交（防循环）与历史清理
@@ -58,11 +61,19 @@ public class MainActivity extends Activity {
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
 
-        // 底部功能栏用网站自己的悬浮 Dock，原生这边不再重复放一份
-
+        // 底部功能栏用网站自己的悬浮 Dock，原生这边不再重复放一份；
+        // 无网络时页面加载失败，会显示原生离线屏，离线写作入口在那里
         progressBar = findViewById(R.id.progress);
+        offlineView = findViewById(R.id.offline_view);
         webView = findViewById(R.id.webview);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+        findViewById(R.id.btn_offline_write).setOnClickListener(v ->
+                startActivity(new Intent(this, DraftListActivity.class)));
+        findViewById(R.id.btn_retry).setOnClickListener(v -> {
+            offlineView.setVisibility(View.GONE);
+            webView.reload();
+        });
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -100,6 +111,33 @@ public class MainActivity extends Activity {
                 } catch (ActivityNotFoundException ignored) {
                 }
                 return true;
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                // 主页面加载失败（通常是无网络）：显示原生离线屏，保留离线写作入口
+                if (request.isForMainFrame()) {
+                    offlineView.setVisibility(View.VISIBLE);
+                    progressBar.setVisibility(View.GONE);
+                }
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onReceivedError(WebView view, int errorCode,
+                                        String description, String failingUrl) {
+                super.onReceivedError(view, errorCode, description, failingUrl);
+                offlineView.setVisibility(View.VISIBLE);
+                progressBar.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url,
+                                      android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                offlineView.setVisibility(View.GONE);
             }
 
             @Override
