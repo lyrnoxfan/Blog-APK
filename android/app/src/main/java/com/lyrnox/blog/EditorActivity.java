@@ -25,6 +25,8 @@ import com.lyrnox.blog.util.Frontmatter;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /** 原生 Markdown 编辑器：离线保存到本地，有网自动上传；支持图片/视频上传。 */
 public class EditorActivity extends Activity {
@@ -43,7 +45,9 @@ public class EditorActivity extends Activity {
     private EditText slugInput;
     private EditText titleInput;
     private EditText descInput;
+    private EditText tagsInput;
     private CheckBox draftCheck;
+    private CheckBox pinnedCheck;
     private EditText bodyInput;
     private TextView wordCount;
     private TextView editorTitle;
@@ -62,7 +66,9 @@ public class EditorActivity extends Activity {
         slugInput = findViewById(R.id.input_slug);
         titleInput = findViewById(R.id.input_title);
         descInput = findViewById(R.id.input_desc);
+        tagsInput = findViewById(R.id.input_tags);
         draftCheck = findViewById(R.id.check_draft);
+        pinnedCheck = findViewById(R.id.check_pinned);
         bodyInput = findViewById(R.id.input_body);
         wordCount = findViewById(R.id.word_count);
 
@@ -91,7 +97,9 @@ public class EditorActivity extends Activity {
             slugInput.setEnabled(false);
             titleInput.setText(Frontmatter.getTitle(original));
             descInput.setText(Frontmatter.getDescription(original));
+            tagsInput.setText(String.join(", ", Frontmatter.getTags(original)));
             draftCheck.setChecked(wasDraft);
+            pinnedCheck.setChecked(Frontmatter.getPinned(original));
             bodyInput.setText(original.body);
         } else {
             editorTitle.setText("新文章 ♡");
@@ -263,6 +271,17 @@ public class EditorActivity extends Activity {
         wordCount.setText("约 " + Frontmatter.countWords(bodyInput.getText().toString()) + " 字");
     }
 
+    /** 标签输入：逗号/中文逗号/空格分隔，去重保序（与网页写作台一致）。 */
+    private static List<String> parseTags(String raw) {
+        List<String> out = new ArrayList<>();
+        if (raw == null) return out;
+        for (String part : raw.split("[,，\\s]+")) {
+            String t = part.trim();
+            if (!t.isEmpty() && !out.contains(t)) out.add(t);
+        }
+        return out;
+    }
+
     private void save() {
         String title = titleInput.getText().toString().trim();
         if (title.isEmpty()) {
@@ -287,6 +306,8 @@ public class EditorActivity extends Activity {
                 original,
                 title,
                 descInput.getText().toString().trim(),
+                parseTags(tagsInput.getText().toString()),
+                pinnedCheck.isChecked(),
                 draftCheck.isChecked(),
                 bodyInput.getText().toString(),
                 slug == null,

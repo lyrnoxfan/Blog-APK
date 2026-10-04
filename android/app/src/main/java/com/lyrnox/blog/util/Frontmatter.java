@@ -75,6 +75,59 @@ public class Frontmatter {
         return "true".equalsIgnoreCase(fieldValue(p.headerLines, "draft"));
     }
 
+    public static boolean getPinned(Parsed p) {
+        return "true".equalsIgnoreCase(fieldValue(p.headerLines, "pinned"));
+    }
+
+    /** 解析 tags：支持 flow 写法 tags: ["a", "b"] 与 block 写法 */
+    public static List<String> getTags(Parsed p) {
+        List<String> out = new ArrayList<>();
+        List<String> lines = p.headerLines;
+        for (int i = 0; i < lines.size(); i++) {
+            String t = lines.get(i).trim();
+            if (!t.startsWith("tags:")) continue;
+            String rest = t.substring(5).trim();
+            if (rest.startsWith("[")) {
+                String inner = rest.replaceAll("^\\[", "").replaceAll("\\]$", "");
+                for (String part : inner.split(",")) {
+                    String v = part.trim();
+                    if (v.length() >= 2 && v.startsWith("\"") && v.endsWith("\"")) v = unquote(v);
+                    else v = v.replaceAll("^[\"']|[\"']$", "");
+                    if (!v.isEmpty()) out.add(v);
+                }
+            } else if (rest.isEmpty()) {
+                for (int j = i + 1; j < lines.size(); j++) {
+                    String lt = lines.get(j).trim();
+                    if (!lt.startsWith("- ")) break;
+                    String v = lt.substring(2).trim().replaceAll("^[\"']|[\"']$", "");
+                    if (!v.isEmpty()) out.add(v);
+                }
+            } else {
+                String v = unquote(rest);
+                if (!v.isEmpty()) out.add(v);
+            }
+            break;
+        }
+        return out;
+    }
+
+    private static String toJsonArray(List<String> tags) {
+        StringBuilder sb = new StringBuilder("[");
+        boolean first = true;
+        if (tags != null) {
+            for (String t : tags) {
+                if (t == null) continue;
+                String v = t.trim();
+                if (v.isEmpty()) continue;
+                if (!first) sb.append(",");
+                sb.append(quote(v));
+                first = false;
+            }
+        }
+        sb.append("]");
+        return sb.toString();
+    }
+
     private static String isoNow() {
         java.text.SimpleDateFormat f =
                 new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
@@ -88,12 +141,22 @@ public class Frontmatter {
      * @param wasDraft 打开时原文件是否为草稿（决定是否写 modDatetime，与网页端一致）
      */
     public static String build(Parsed original, String title, String description,
+                               List<String> tags, boolean pinned,
                                boolean draft, String body, boolean isNew, boolean wasDraft) {
         List<String> kept = new ArrayList<>();
+        boolean inTagsBlock = false;
         for (String line : original.headerLines) {
             String t = line.trim();
+            // tags 由编辑器统一接管：过滤 tags 行及其 block 续行，避免重复
+            if (t.startsWith("tags:") && t.substring(5).trim().isEmpty()) {
+                inTagsBlock = true;
+                continue;
+            }
+            if (inTagsBlock && t.startsWith("- ")) continue;
+            inTagsBlock = false;
             if (t.startsWith("title:") || t.startsWith("description:") || t.startsWith("draft:")
-                    || t.startsWith("modDatetime:") || t.startsWith("pubDatetime:")) {
+                    || t.startsWith("modDatetime:") || t.startsWith("pubDatetime:")
+                    || t.startsWith("tags:") || t.startsWith("pinned:")) {
                 continue;
             }
             kept.add(line);
@@ -101,6 +164,7 @@ public class Frontmatter {
         List<String> h = new ArrayList<>();
         h.add("title: " + quote(title));
         h.add("description: " + quote(description));
+        h.add("tags: " + toJsonArray(tags));
         if (isNew) {
             h.add("pubDatetime: " + isoNow());
         } else {
@@ -110,6 +174,7 @@ public class Frontmatter {
             if (!wasDraft) h.add("modDatetime: " + isoNow());
         }
         h.add("draft: " + draft);
+        if (pinned) h.add("pinned: true");
         h.addAll(kept);
         return "---\n" + String.join("\n", h) + "\n---\n\n" + body.replaceAll("^\\s+", "");
     }
