@@ -140,23 +140,30 @@
                 android:singleLine="true"
                 android:textSize="14sp" />
 
-            <CheckBox
-                android:id="@+id/check_draft"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="存为草稿（不公开展示）"
-                android:textColor="#6D7BA0"
-                android:textSize="14sp" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <CheckBox
-                android:id="@+id/check_pinned"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="置顶"
-                android:textColor="#6D7BA0"
-                android:textSize="14sp" />
+                <CheckBox
+                    android:id="@+id/check_draft"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="20dp"
+                    android:text="存为草稿（不公开展示）"
+                    android:textColor="#6D7BA0"
+                    android:textSize="14sp" />
+
+                <CheckBox
+                    android:id="@+id/check_pinned"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="置顶"
+                    android:textColor="#6D7BA0"
+                    android:textSize="14sp" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
