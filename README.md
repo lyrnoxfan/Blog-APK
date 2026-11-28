@@ -72,3 +72,11 @@ Blog-APK/
 - 代码中内置站点访问凭据，请勿公开或外传。
 - 对站点零改动：仅调用现有的 `/__auth`、`/api/admin/articles` 与 `/api/admin/media` 接口。
 - 感谢 [Markwon](https://github.com/noties/Markwon) 提供原生 Markdown 渲染能力。
+
+## 构建
+
+站点口令不再硬编码在仓库中。构建时通过环境变量 `BLOG_SITE_PASSWORD`（或 Gradle 属性 `-PBLOG_SITE_PASSWORD=`）注入，经 `BuildConfig.SITE_PASSWORD` 读取：
+
+```bash
+BLOG_SITE_PASSWORD=你的口令 ./gradlew assembleRelease
+```
