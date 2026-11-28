@@ -23,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -52,7 +53,8 @@ public class SyncManager {
         void onDone(Result result);
     }
 
-    private static volatile boolean running = false;
+    // 用 CAS 原子标记，避免 volatile 读-改-写竞态：两个线程同时看到 false 会各起一个同步线程。
+    private static final AtomicBoolean running = new AtomicBoolean(false);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     public static boolean isOnline(Context context) {
@@ -70,20 +72,27 @@ public class SyncManager {
     }
 
     public static void syncNow(Context context, Callback callback) {
-        if (running) {
+        if (!running.compareAndSet(false, true)) {
             if (callback != null) {
                 MAIN.post(() -> callback.onDone(
                         new Result(false, "同步进行中", 0, 0, 0)));
             }
             return;
         }
-        running = true;
         Context appContext = context.getApplicationContext();
-        new Thread(() -> {
-            Result r = doSync(appContext);
-            running = false;
-            if (callback != null) MAIN.post(() -> callback.onDone(r));
-        }).start();
+        try {
+            new Thread(() -> {
+                try {
+                    Result r = doSync(appContext);
+                    if (callback != null) MAIN.post(() -> callback.onDone(r));
+                } finally {
+                    running.set(false);
+                }
+            }).start();
+        } catch (Throwable t) {
+            // 线程都没起来也要复位，否则同步会永久卡在「进行中」
+            running.set(false);
+        }
     }
 
     private static Result doSync(Context context) {
@@ -141,12 +150,25 @@ public class SyncManager {
                 futures.add(pool.submit(() -> {
                     try {
                         Api.ArticleContent ac = Api.getArticle(cookie, slug);
+                        boolean wrote = false;
                         synchronized (db) {
-                            if (isNew) db.insertClean(slug, ac.sha, ac.content);
-                            else db.markClean(slug, ac.sha, ac.content);
+                            // 拉取期间用户可能在编辑/删除同一篇：重新核对，避免用服务端内容
+                            // 覆盖本地未上传的改动，或把已删除的文章复活。
+                            ArticleDb.Row current = db.get(slug);
+                            if (isNew) {
+                                if (current == null) {
+                                    db.insertClean(slug, ac.sha, ac.content);
+                                    wrote = true;
+                                }
+                            } else if (current != null && !current.dirty && !current.deleted) {
+                                db.markClean(slug, ac.sha, ac.content);
+                                wrote = true;
+                            }
                         }
-                        pulledSlugs.add(slug);
-                        pulledOk.incrementAndGet();
+                        if (wrote) {
+                            pulledSlugs.add(slug);
+                            pulledOk.incrementAndGet();
+                        }
                     } catch (Exception ex) {
                         pullFailed.incrementAndGet();
                     }

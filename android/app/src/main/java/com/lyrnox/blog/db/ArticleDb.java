@@ -186,6 +186,13 @@ public class ArticleDb extends SQLiteOpenHelper {
         ContentValues v = new ContentValues();
         v.put("slug", slug);
         v.put("content", content);
+        // CONFLICT_REPLACE 会先删旧行再插入，未显式指定的 sha 列会被清空(NULL)。
+        // 编辑一篇已同步过的文章时必须保留原 sha，否则推送会因缺少 sha 被当作「新建」，
+        // 乐观锁失效；且离线编辑后删除时也无法留 tombstone 同步删除服务端。
+        Row existing = get(slug);
+        if (existing != null && existing.sha != null) {
+            v.put("sha", existing.sha);
+        }
         v.put("dirty", 1);
         v.put("deleted", 0);
         v.put("updated_at", System.currentTimeMillis());
