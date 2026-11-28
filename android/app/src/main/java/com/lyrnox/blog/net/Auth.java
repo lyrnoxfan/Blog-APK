@@ -11,7 +11,7 @@ import java.util.Map;
 /** 密码网关登录：POST /__auth 换取 __Host-lyrnox_session Cookie。 */
 public class Auth {
     public static final String SITE = "https://blog.lyrnox.com";
-    public static final String SITE_PASSWORD = "REDACTED";
+    public static final String SITE_PASSWORD = com.lyrnox.blog.BuildConfig.SITE_PASSWORD;
     public static final String COOKIE_NAME = "__Host-lyrnox_session";
 
     /** 成功返回 "name=value" 形式的 Cookie，失败返回 null。 */

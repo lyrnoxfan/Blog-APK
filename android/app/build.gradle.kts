@@ -12,6 +12,10 @@ android {
         targetSdk = 36
         versionCode = 11
         versionName = "2.2.0"
+        // 口令不硬编码：构建期从环境变量/BuildConfig 注入（BLOG_SITE_PASSWORD）
+        val blogSitePassword = (System.getenv("BLOG_SITE_PASSWORD")
+            ?: project.findProperty("BLOG_SITE_PASSWORD") as String? ?: "")
+        buildConfigField("String", "SITE_PASSWORD", "\"" + blogSitePassword + "\"")
     }
 
     buildTypes {
@@ -34,6 +38,9 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+    }
+    buildFeatures {
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
